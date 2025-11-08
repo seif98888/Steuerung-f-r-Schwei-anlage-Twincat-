@@ -1,0 +1,154 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<TcPlcObject Version="1.1.0.1" ProductVersion="3.1.4024.12">
+  <POU Name="GW" Id="{a16bb2bc-6d12-4b71-acff-bfc9b82b5614}" SpecialFunc="None">
+    <Declaration><![CDATA[PROGRAM GW
+
+VAR_INPUT
+	rV_in : REAL;
+	rBlechlaenge_in : REAL;
+END_VAR
+
+
+VAR_OUTPUT
+	rXpro_out : REAL; // X in Prozent
+	bBlechEnde_out : BOOL;
+	//rGW_Messwert_1 : REAL;
+	//rGW_Messwert_2 : REAL;
+END_VAR
+
+VAR
+	Messwert_1: REAL;
+	Messwert_2: REAL;
+	Profilnummer : DWORD;
+	a : REAL := 0.001;
+	b : REAL := 85;	//org 65
+	
+	rV : REAL;			// Vorschubgeschwindigkeit in mm/s
+	tT : TIME;			// Schweißdauer in s
+		
+	rXmm : REAL;		// X in Prozent
+	LLS_aktiv: BOOL;	// LLS aktiv
+	//fbTrigger : R_TRIG;
+	fbTimer : TON;
+	iOffset_Mess : INT := 30;	
+
+
+
+
+
+	
+	//GATEWAY INPUT
+	InputArray AT %I* : ARRAY[0..63] OF BYTE;
+	
+	
+	
+	//Profilnummer_old : DWORD;
+	//DifProfilnummer : DWORD;
+	//Test : BOOL;
+	//timer2: TIME;
+	//DifTime: TIME;
+	//timer1: TIME;
+END_VAR
+]]></Declaration>
+    <Implementation>
+      <ST><![CDATA[
+
+
+
+	
+
+//GATEWAY ÜBERTRAGUNG
+//Beachte richtige Formel
+
+Messwert_1 := (DWORD_TO_REAL(SHL(BYTE_TO_DWORD(InputArray[0]),24)+ SHL(BYTE_TO_DWORD(InputArray[1]),16)+ SHL(BYTE_TO_DWORD(InputArray[2]),8) + InputArray[3])) * a;		//Programm_1 : Spaltbreite
+Messwert_2 := (DWORD_TO_REAL(SHL(BYTE_TO_DWORD(InputArray[4]),24)+ SHL(BYTE_TO_DWORD(InputArray[5]),16)+ SHL(BYTE_TO_DWORD(InputArray[6]),8) + InputArray[7])) * a;		//Programm_1 : Spaltbreite Filter
+Profilnummer := SHL(BYTE_TO_DWORD(InputArray[8]),24)+ SHL(BYTE_TO_DWORD(InputArray[9]),16)+ SHL(BYTE_TO_DWORD(InputArray[10]),8) + InputArray[11];	
+
+//nT_Messwert_3 := (DWORD_TO_REAL(SHL(BYTE_TO_DWORD(nT_InputArray[4]),8) + nT_InputArray[5])-32768) * a;		//Programm_1 : Ende X
+
+//Spaltbreite := nT_Messwert_3 - nT_Messwert_2;
+
+//nT_Messwert_4 := DWORD_TO_REAL(SHL(BYTE_TO_DWORD(nT_InputArray[6]),24) + SHL(BYTE_TO_DWORD(nT_InputArray[7]),16) + SHL(BYTE_TO_DWORD(nT_InputArray[8]),8) + nT_InputArray[9]) * a;		//Programm_3 : Abstand X
+//nT_Messwert_5 := DWORD_TO_REAL(SHL(BYTE_TO_DWORD(nT_InputArray[10]),24) + SHL(BYTE_TO_DWORD(nT_InputArray[11]),16) + SHL(BYTE_TO_DWORD(nT_InputArray[12]),8) + nT_InputArray[13]) * a;		//Programm_3 : Abstand X
+//nT_Messwert_6 := (DWORD_TO_REAL(SHL(BYTE_TO_DWORD(nT_InputArray[14]),8) + nT_InputArray[15])-32768) * a+b;		//Programm_1 : Start Z Register 7
+//nT_Messwert_7 := (DWORD_TO_REAL(SHL(BYTE_TO_DWORD(nT_InputArray[16]),8) + nT_InputArray[17])-32768) * a+b;		//Programm_1 : Ende Z Register 8
+
+
+//Latenzmessung TwinCAT von LLS
+
+IF (Main.Prozess_aktiv AND (NOT LLS_aktiv)) THEN
+	LLS_aktiv := TRUE;
+END_IF
+
+IF ((NOT Main.Prozess_aktiv) AND LLS_aktiv AND fbTimer.Q) THEN
+	LLS_aktiv := FALSE;
+END_IF
+
+rV := rV_in*1000/60; // Umrechnung von m/min in mm/s
+fbTimer(IN := LLS_aktiv, PT := REAL_TO_TIME((rBlechlaenge_in/rV)*1000), Q => bBlechEnde_out, ET => tT);
+
+rXmm := TIME_TO_REAL(tT)*rV/1000;
+rXpro_out := (rXmm+iOffset_Mess)/ rBlechlaenge_in;
+
+IF (rXpro_out>=1)THEN
+	rXpro_out := 0.8;//seif
+END_IF
+
+
+
+//IF ((Profilnummer <> Profilnummer_old) AND ( NOT TEST)) THEN
+	//timer2 := TIME();
+	//Difprofilnummer := Profilnummer - Profilnummer_old;
+	//DifTime := timer2 - timer1;
+	//Profilnummer_old := Profilnummer;
+	//TEST := TRUE;
+//END_IF
+
+ //IF ((Profilnummer = Profilnummer_old) AND (TEST))  THEN
+	//timer1 := TIME();
+	////DifTime := timer2 - timer1;
+	//Test := FALSE;
+//END_IF 
+
+
+
+
+
+]]></ST>
+    </Implementation>
+    <LineIds Name="GW">
+      <LineId Id="9" Count="2" />
+      <LineId Id="26" Count="7" />
+      <LineId Id="67" Count="1" />
+      <LineId Id="34" Count="8" />
+      <LineId Id="12" Count="0" />
+      <LineId Id="89" Count="0" />
+      <LineId Id="128" Count="0" />
+      <LineId Id="147" Count="0" />
+      <LineId Id="196" Count="1" />
+      <LineId Id="219" Count="0" />
+      <LineId Id="217" Count="1" />
+      <LineId Id="131" Count="0" />
+      <LineId Id="220" Count="0" />
+      <LineId Id="223" Count="3" />
+      <LineId Id="221" Count="0" />
+      <LineId Id="275" Count="0" />
+      <LineId Id="222" Count="0" />
+      <LineId Id="276" Count="2" />
+      <LineId Id="138" Count="0" />
+      <LineId Id="150" Count="1" />
+      <LineId Id="153" Count="0" />
+      <LineId Id="155" Count="0" />
+      <LineId Id="157" Count="1" />
+      <LineId Id="163" Count="0" />
+      <LineId Id="154" Count="0" />
+      <LineId Id="152" Count="0" />
+      <LineId Id="159" Count="3" />
+      <LineId Id="137" Count="0" />
+      <LineId Id="127" Count="0" />
+      <LineId Id="101" Count="0" />
+      <LineId Id="14" Count="2" />
+      <LineId Id="5" Count="0" />
+    </LineIds>
+  </POU>
+</TcPlcObject>

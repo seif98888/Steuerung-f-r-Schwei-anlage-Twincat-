@@ -1,0 +1,312 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<TcPlcObject Version="1.1.0.1" ProductVersion="3.1.4024.12">
+  <POU Name="MC1" Id="{255bc8fc-e5de-4d4a-a777-3fbf96506973}" SpecialFunc="None">
+    <Declaration><![CDATA[PROGRAM MC1
+
+VAR_INPUT
+	iPosition_Input: DINT;
+	bReset : BOOL;
+	bInit : BOOL;
+	bStart : BOOL;
+	bStop : BOOL;
+	bDrive : BOOL;
+	bPos_Home: BOOL;
+	bPos_Work : BOOL;
+END_VAR
+
+
+VAR
+//Program-Variables	
+	iStep : USINT := 0;
+		
+	bPos_new: BOOL;
+	
+	iPosition_Mc1 : DINT;
+	iPosition_Mc1_work : DINT := 26500;
+	iPosition_min_Mc1 : DINT := 0;
+	iPosition_min_Mc1_work : DINT := 21000;
+	iPosition_max_Mc1 : DINT := 40000;
+	iPosition_old_Mc1 : DINT;
+		
+	
+	
+//Inputs to the BOX
+	// Motor 1 
+	iStatusWord_Mc1 AT%I* : UINT;
+	iActualPosition_Mc1 AT%I* : DINT;
+	iModesOfOperationDisplay_Mc1 AT%I* : SINT;
+	
+	
+	
+//Outputs to the BOX	
+	// Motor 1
+	iControlWord_Mc1 AT %Q* : UINT;
+	iTargetPosition_Mc1 AT%Q* : DINT;
+	iModesOfOperation_Mc1 AT%Q* : SINT;
+	iMotorDriveSubmodeSelect_Mc1 AT%Q* : UDINT;
+	
+	fbTrigger : R_TRIG;
+	fbTrig_Work : R_TRIG;
+END_VAR
+
+
+
+VAR_OUTPUT
+	bOn : BOOL;
+END_VAR
+
+]]></Declaration>
+    <Implementation>
+      <ST><![CDATA[
+
+//RESET
+IF bReset THEN
+	iControlWord_Mc1 := 16#80;
+	bReset := FALSE;
+END_IF
+
+
+//Motorbewegung Starten und Stoppen
+IF (bStart) THEN
+	bOn := TRUE;
+	bStart := FALSE;
+END_IF
+
+IF (bStop) OR (NOT bInit) THEN
+	bPos_Home := TRUE;
+	//Pos_new := TRUE;	
+	IF (((iStatusWord_Mc1 AND 16#400)=16#400)   ) THEN //AND (iActualPosition < 10)) THEN 
+		bPos_Home := FALSE;
+		//Pos_new := FALSE;
+		bOn := FALSE;
+		bStop := FALSE;
+	END_IF	
+END_IF
+
+
+//Initialisierung Motor
+IF(bInit AND (iStep = 0)) THEN
+	iModesOfOperation_Mc1 := 1;
+	iMotorDriveSubmodeSelect_Mc1 := 1;
+	iControlWord_Mc1 := 6;
+	iStep := 1;
+END_IF
+
+IF(NOT bInit AND (iStep > 0)) THEN
+	iControlWord_MC1 := 0;
+	iStep := 0;
+END_IF
+
+
+
+//Schrittkette fuer Automatik
+IF(bOn AND (iStep = 1) AND ((iStatusWord_Mc1 AND 16#EF)=16#21)) THEN
+	iControlWord_Mc1 := 7;
+	iStep := 2;
+END_IF
+
+IF((iStep = 2) AND((iStatusWord_Mc1 AND 16#EF)=16#23)) THEN
+	iControlWord_Mc1 := 15;
+	iStep:= 3;
+END_IF
+
+IF((iStep = 3) AND ((iStatusWord_Mc1 AND 16#EF)=16#27)) THEN
+	iTargetPosition_Mc1 := 0;
+	iControlWord_Mc1 := 31;
+	iStep := 4;
+END_IF
+
+IF((iStep = 4) AND ((iStatusWord_Mc1 AND 16#1000)=16#1000)) THEN
+	iControlWord_Mc1 := 15;
+	iStep := 5;
+END_IF
+
+
+IF (bDrive) THEN
+	iPosition_Mc1 := iPosition_Input;
+END_IF
+
+
+
+//Homeposition and Route limitation
+
+fbTrigger(CLK := bPos_Home);
+
+IF ((fbTrigger.Q) AND (bDrive)) THEN
+	iPosition_Mc1 := 0;
+	bPos_new := TRUE;
+END_IF
+
+fbTrig_Work(CLK := bPos_Work);
+
+IF ((fbTrig_Work.Q)AND (bDrive)) THEN
+	iPosition_Mc1 := iPosition_Mc1_work;
+	bPos_new := TRUE;
+END_IF
+
+
+
+
+
+
+
+//Targetposition
+
+// 1. Kraftregelung - Kraftwert gibt Absolutposition an(Absolutwertregelung Kraft/Position)
+//IF ((NOT Pos_Home) AND (iRS = 1)) THEN
+	//Position_Mc1 := REAL_TO_INT(20000 + ((ADWin.iADW_Out_1 - 32768)*amp));		//20000 entspricht Fahrwegmitte, wenn 0 gleich eingefahren
+//END_IF
+
+// 2. Kraftregelung - Kraftwert gibt relative Änderung der Position an (Relativwertregelung Kraft/Position)
+
+//IF ((NOT Pos_Home) AND bOn AND (iRS = 2)) THEN
+	//Ist := (ADWin.iADW_Out_1 - 32768)*(-1);
+	//X := REAL_TO_INT((Soll - Ist) * amp);
+	//Position_Mc1 := Position_Mc1 + X;		
+//END_IF
+
+
+// 3. Lageregelung mit LLS - Lagewert gibt relative Änderung der Position an (Relativwertregelung Lage/Position)
+//IF ((NOT Pos_Home) AND bOn AND (iRS = 3)) THEN
+	//Ist := REAL_TO_INT(GW.Messwert_1);
+	//X := REAL_TO_INT((Ist - Soll) * amp);
+	//Position_Mc1 := Position_Mc1 + X;		
+	//IF(ADWin.iADW_Out_1<30000) THEN
+		//Pos_Home := TRUE;	
+	//END_IF
+//END_IF
+
+
+
+
+
+
+// Datenaufzeichnung ADWin starten und stoppen
+
+//IF (iRS>0)THEN
+	//ADWin.iADW_In_15 := 1;
+//END_IF
+
+//IF (iRS=0)THEN
+	//ADWin.iADW_In_15 := 0;
+//END_IF
+
+
+
+//Route limitation min
+IF ((NOT bPos_Home) AND (iPosition_min_Mc1 > iPosition_Mc1)) THEN
+	iPosition_Mc1 := iPosition_min_Mc1;
+END_IF
+
+IF (bPos_Work AND (iPosition_min_Mc1_work > iPosition_Mc1)) THEN
+	iPosition_Mc1 := iPosition_min_Mc1_work;
+END_IF
+
+//Route limitation max
+IF ((NOT bPos_Home) AND (iPosition_Mc1 > iPosition_max_Mc1)) THEN
+	iPosition_Mc1 := iPosition_max_Mc1;
+END_IF
+
+
+//new Position detect
+IF (iPosition_Mc1 <> iPosition_old_Mc1) THEN
+	iPosition_old_Mc1 := iPosition_Mc1;
+	bPos_new := TRUE;
+	
+END_IF
+
+
+//Move
+IF(bOn AND bPos_new AND (iStep = 5) )THEN // AND ((iStatusWord AND 16#400)=16#400)) THEN
+	iTargetPosition_Mc1 := iPosition_Mc1;
+	iControlWord_Mc1 := 16#3F;				//16#21F;				//16#1F;					
+	iStep := 6;	
+END_IF
+
+IF((iStep = 6) AND ((iStatusWord_Mc1 AND 16#1000)=16#1000)) THEN
+	iControlWord_Mc1 := 16#2F;				//16#20F;				//16#F;				
+	iStep := 5;
+	bPos_new := FALSE;
+END_IF
+
+
+
+]]></ST>
+    </Implementation>
+    <LineIds Name="MC1">
+      <LineId Id="37" Count="0" />
+      <LineId Id="210" Count="0" />
+      <LineId Id="38" Count="2" />
+      <LineId Id="712" Count="0" />
+      <LineId Id="42" Count="10" />
+      <LineId Id="372" Count="0" />
+      <LineId Id="377" Count="0" />
+      <LineId Id="373" Count="3" />
+      <LineId Id="323" Count="0" />
+      <LineId Id="59" Count="1" />
+      <LineId Id="68" Count="5" />
+      <LineId Id="726" Count="0" />
+      <LineId Id="75" Count="29" />
+      <LineId Id="908" Count="0" />
+      <LineId Id="793" Count="0" />
+      <LineId Id="906" Count="1" />
+      <LineId Id="794" Count="0" />
+      <LineId Id="107" Count="0" />
+      <LineId Id="852" Count="0" />
+      <LineId Id="108" Count="1" />
+      <LineId Id="853" Count="0" />
+      <LineId Id="110" Count="0" />
+      <LineId Id="854" Count="0" />
+      <LineId Id="111" Count="1" />
+      <LineId Id="325" Count="0" />
+      <LineId Id="113" Count="0" />
+      <LineId Id="512" Count="0" />
+      <LineId Id="909" Count="4" />
+      <LineId Id="742" Count="4" />
+      <LineId Id="245" Count="0" />
+      <LineId Id="513" Count="0" />
+      <LineId Id="262" Count="1" />
+      <LineId Id="420" Count="0" />
+      <LineId Id="419" Count="0" />
+      <LineId Id="320" Count="0" />
+      <LineId Id="264" Count="0" />
+      <LineId Id="273" Count="0" />
+      <LineId Id="423" Count="1" />
+      <LineId Id="440" Count="0" />
+      <LineId Id="425" Count="0" />
+      <LineId Id="446" Count="0" />
+      <LineId Id="448" Count="0" />
+      <LineId Id="460" Count="0" />
+      <LineId Id="322" Count="0" />
+      <LineId Id="449" Count="0" />
+      <LineId Id="523" Count="0" />
+      <LineId Id="514" Count="0" />
+      <LineId Id="516" Count="3" />
+      <LineId Id="648" Count="1" />
+      <LineId Id="647" Count="0" />
+      <LineId Id="520" Count="0" />
+      <LineId Id="455" Count="0" />
+      <LineId Id="525" Count="0" />
+      <LineId Id="578" Count="4" />
+      <LineId Id="587" Count="0" />
+      <LineId Id="583" Count="0" />
+      <LineId Id="644" Count="0" />
+      <LineId Id="646" Count="0" />
+      <LineId Id="590" Count="2" />
+      <LineId Id="584" Count="2" />
+      <LineId Id="249" Count="3" />
+      <LineId Id="228" Count="0" />
+      <LineId Id="916" Count="2" />
+      <LineId Id="915" Count="0" />
+      <LineId Id="255" Count="0" />
+      <LineId Id="225" Count="1" />
+      <LineId Id="229" Count="1" />
+      <LineId Id="240" Count="0" />
+      <LineId Id="256" Count="1" />
+      <LineId Id="131" Count="4" />
+      <LineId Id="258" Count="0" />
+      <LineId Id="142" Count="15" />
+      <LineId Id="183" Count="0" />
+    </LineIds>
+  </POU>
+</TcPlcObject>

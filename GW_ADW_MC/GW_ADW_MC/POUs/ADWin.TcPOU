@@ -1,0 +1,275 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<TcPlcObject Version="1.1.0.1" ProductVersion="3.1.4024.12">
+  <POU Name="ADWin" Id="{7805234f-649b-4003-8044-0189c3e8d6b3}" SpecialFunc="None">
+    <Declaration><![CDATA[PROGRAM ADWin
+
+VAR_INPUT
+	iADW_In_1 : DINT;
+	iADW_In_15 : DINT;
+	
+	
+END_VAR
+
+VAR_OUTPUT
+	iADW_Out_1: DINT;
+	
+	rKraft1 : REAL;
+	rKraft2 : REAL;
+	rWeg1 : REAL;
+	rWeg2 : REAL;
+	rWeg3 : REAL;
+	bProzess_aktiv : BOOL;
+	
+END_VAR
+
+
+VAR
+	
+//ADWin Variablen
+	//Input
+	Input_1 AT %Q* : DINT;
+	Input_2 AT %Q* : DINT;
+	Input_3 AT %Q* : DINT;
+	Input_4 AT %Q* : DINT;
+	Input_5 AT %Q* : DINT;
+	Input_6 AT %Q* : DINT;
+	Input_7 AT %Q* : DINT;
+	Input_8 AT %Q* : DINT;
+	Input_9 AT %Q* : DINT;
+	Input_10 AT %Q* : DINT;
+	Input_11 AT %Q* : DINT;
+	Input_12 AT %Q* : DINT;
+	Input_13 AT %Q* : DINT;
+	Input_14 AT %Q* : DINT;
+	Input_15 AT %Q* : DINT;
+	Input_16 AT %Q* : DINT;
+	
+	rInput_1 AT %Q* : REAL;
+	rInput_2 AT %Q* : REAL;
+	rInput_3 AT %Q* : REAL;
+	rInput_4 AT %Q* : REAL;
+	rInput_5 AT %Q* : REAL;
+	rInput_6 AT %Q* : REAL;
+	rInput_7 AT %Q* : REAL;
+	rInput_8 AT %Q* : REAL;
+	rInput_9 AT %Q* : REAL;
+	rInput_10 AT %Q* : REAL;
+	rInput_11 AT %Q* : REAL;
+	rInput_12 AT %Q* : REAL;
+	rInput_13 AT %Q* : REAL;
+	rInput_14 AT %Q* : REAL;
+	rInput_15 AT %Q* : REAL;
+	rInput_16 AT %Q* : REAL;
+	
+	//Output
+	Output_1 AT %I* : DINT;
+	Output_2 AT %I* : DINT;
+	Output_3 AT %I* : DINT;
+	Output_4 AT %I* : DINT;
+	Output_5 AT %I* : DINT;
+	Output_6 AT %I* : DINT;
+	Output_7 AT %I* : DINT;
+	Output_8 AT %I* : DINT;
+	Output_9 AT %I* : DINT;
+	Output_10 AT %I* : DINT;
+	Output_11 AT %I* : DINT;
+	Output_12 AT %I* : DINT;
+	Output_13 AT %I* : DINT;
+	Output_14 AT %I* : DINT;
+	Output_15 AT %I* : DINT;
+	Output_16 AT %I* : DINT;
+	
+	rOutput_1 AT %I* : REAL;
+	rOutput_2 AT %I* : REAL;
+	rOutput_3 AT %I* : REAL;
+	rOutput_4 AT %I* : REAL;
+	rOutput_5 AT %I* : REAL;
+	rOutput_6 AT %I* : REAL;
+	rOutput_7 AT %I* : REAL;
+	rOutput_8 AT %I* : REAL;
+	rOutput_9 AT %I* : REAL;
+	rOutput_10 AT %I* : REAL;
+	rOutput_11 AT %I* : REAL;
+	rOutput_12 AT %I* : REAL;
+	rOutput_13 AT %I* : REAL;
+	rOutput_14 AT %I* : REAL;
+	rOutput_15 AT %I* : REAL;
+	rOutput_16 AT %I* : REAL;
+	
+	
+	rMerker1 : REAL;
+	rMerker2 : REAL;
+	rMerker3 : REAL;
+	
+	
+	//counter : DINT;
+	//Wert: DINT;
+	//Anzeige: DINT;
+	//Test: BOOL;
+	
+	//timer1 : TIME;
+	//timer2 : TIME;
+	//DifTime: TIME;
+	
+	
+	//Anzeigetimer: TIME;
+	
+	//bStart          : BOOL := TRUE;
+    //fbTimer         : TON;
+    //tTimerValue     : TIME := T#5S;
+    //fbTrigger       : R_TRIG;
+    //tTimeReturn1    : TIME;
+    //tTimeReturn2    : TIME;
+    //tDifference     : TIME;
+	
+END_VAR
+
+]]></Declaration>
+    <Implementation>
+      <ST><![CDATA[
+
+
+
+
+
+rKraft1 := (DINT_TO_REAL(Output_1)*20/65536)*100;	//KRAFT in NEWTON gefiltert
+rKraft2 := (DINT_TO_REAL(Output_2)*20/65536)*100;	//KRAFT in NEWTON gefiltert
+//rWeg1 	:= (DINT_TO_REAL(Output_3)*20/65536);		//Weg in Volt ungefiltert
+rWeg1	:= DINT_TO_REAL(Output_3)/1000;
+rWeg2 	:= DINT_TO_REAL(Output_4)/1000;		//Weg in mm ungefiltert
+rWeg3 	:= DINT_TO_REAL(Output_5)/1000;		//Weg in mm ungefiltert
+
+
+rMerker1 := rOutput_3;
+rMerker2 := rOutput_4;
+rMerker3 := rOutput_5;
+
+IF(Output_10>0)THEN
+	bProzess_aktiv := TRUE;
+ELSE
+	bProzess_aktiv := FALSE;
+END_IF
+
+
+//iADW_Out_1 := Output_1;
+Input_15 := iADW_In_15;
+
+
+// Latenzmessung ADWin hier durchschleifen
+//Input_10 := Output_10;
+
+
+
+//Latenzmessung TwinCAT über AD-Win
+//IF ((Input_10 = Output_10) AND test) THEN
+	//Anzeige := Counter;
+	//Counter := 0;
+	//Test := FALSE;
+//END_IF
+//Input_10 := Wert;
+
+//IF(Input_10 <> Output_10) THEN
+	//Counter := Counter + 1;
+	//Test := TRUE;
+//END_IF
+	
+
+//Latenzmessung TwinCAT über AD-Win
+//IF ((Input_10 = Output_10) AND Test)THEN
+	//timer2 := TIME();
+	//DifTime := timer2 - timer1;
+	//Test := FALSE;
+//END_IF
+
+
+
+//IF ((Input_10<>Wert) AND (NOT Test)) THEN
+	//timer1 := TIME();
+	//Test := TRUE;
+//END_IF
+
+	//Input_10 := Wert;
+
+	
+
+
+
+//Anzeigetimer := TIME();
+
+
+
+
+//fbTimer(IN := bStart, PT := tTimerValue);
+//fbTrigger(CLK := fbTimer.IN);
+
+//IF fbTrigger.Q THEN
+    //tTimeReturn1  := TIME();
+//END_IF
+
+//IF fbTimer.Q THEN
+    //bStart        := FALSE;
+    //tTimeReturn2  := TIME();
+    //tDifference   := tTimeReturn2 - tTimeReturn1;    // The difference will be T#5s
+//END_IF
+]]></ST>
+    </Implementation>
+    <LineIds Name="ADWin">
+      <LineId Id="44" Count="0" />
+      <LineId Id="423" Count="5" />
+      <LineId Id="45" Count="0" />
+      <LineId Id="435" Count="0" />
+      <LineId Id="541" Count="0" />
+      <LineId Id="442" Count="1" />
+      <LineId Id="659" Count="2" />
+      <LineId Id="668" Count="1" />
+      <LineId Id="533" Count="2" />
+      <LineId Id="537" Count="1" />
+      <LineId Id="536" Count="0" />
+      <LineId Id="524" Count="0" />
+      <LineId Id="432" Count="0" />
+      <LineId Id="5" Count="0" />
+      <LineId Id="98" Count="2" />
+      <LineId Id="46" Count="0" />
+      <LineId Id="101" Count="0" />
+      <LineId Id="112" Count="1" />
+      <LineId Id="107" Count="0" />
+      <LineId Id="169" Count="0" />
+      <LineId Id="191" Count="2" />
+      <LineId Id="196" Count="0" />
+      <LineId Id="172" Count="1" />
+      <LineId Id="190" Count="0" />
+      <LineId Id="186" Count="1" />
+      <LineId Id="195" Count="0" />
+      <LineId Id="188" Count="0" />
+      <LineId Id="184" Count="0" />
+      <LineId Id="339" Count="0" />
+      <LineId Id="338" Count="0" />
+      <LineId Id="306" Count="0" />
+      <LineId Id="326" Count="0" />
+      <LineId Id="316" Count="1" />
+      <LineId Id="315" Count="0" />
+      <LineId Id="314" Count="0" />
+      <LineId Id="312" Count="0" />
+      <LineId Id="318" Count="0" />
+      <LineId Id="305" Count="0" />
+      <LineId Id="307" Count="0" />
+      <LineId Id="309" Count="0" />
+      <LineId Id="308" Count="0" />
+      <LineId Id="334" Count="0" />
+      <LineId Id="181" Count="0" />
+      <LineId Id="335" Count="0" />
+      <LineId Id="346" Count="0" />
+      <LineId Id="337" Count="0" />
+      <LineId Id="311" Count="0" />
+      <LineId Id="292" Count="0" />
+      <LineId Id="297" Count="0" />
+      <LineId Id="324" Count="0" />
+      <LineId Id="293" Count="0" />
+      <LineId Id="291" Count="0" />
+      <LineId Id="198" Count="0" />
+      <LineId Id="213" Count="10" />
+      <LineId Id="115" Count="0" />
+      <LineId Id="102" Count="0" />
+    </LineIds>
+  </POU>
+</TcPlcObject>

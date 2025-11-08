@@ -1,0 +1,44 @@
+<?xml version="1.0"?>
+<TcLicenseInfo xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://www.beckhoff.com/schemas/2011/11/TcLicenseInfo">
+	<LicenseInfo>
+		<SystemId>{B715E575-40EB-880F-3F68-3D35F5A5FFB6}</SystemId>
+		<IssueTime>2023-09-25T09:53:00</IssueTime>
+		<ExpireTime>2023-10-03T00:00:00</ExpireTime>
+		<LicenseKey>05f7300e129e2d871a83dd5cb89eba4693bed34d6d3cba84aadf8474d1de1c13448b6b53072f552a2dc2dfad3f7b98b9e9c11d1f3ad8e8335ce093c5e5710457e6c0e82b19a3876f40f34b39dbb9bbfe740f4e5d279b517b4964f44af1f94ca9291a4ab9ec716b8a510b196ece4be1eebe2b25dacbd216f5fa941c42a127a3b00a89739ab55634f90827d7253a5263bfcb0bbcf6e5074cf872c3a54e672c3b0ffd3f4219cafff09ea02e58bb345b81bd0442febea5fc1c0bd9b7ba636cf81ca45b09241e193b97e799e3acfaccf2b59eb482074ac374116ea977edd9c200713de087bb24b9026b98631b8d9f227e90c99235b6af120fd19ae2514a394542534d</LicenseKey>
+		<License>
+			<LicenseId>{37E5160D-987B-4640-888D-0F97727B53E2}</LicenseId>
+			<Name>TC3 HMI Clients</Name>
+			<Instances>1</Instances>
+		</License>
+		<License>
+			<LicenseId>{A2091C4C-7D04-4202-B173-9984E7125BC0}</LicenseId>
+			<Name>TC3 HMI Targets</Name>
+			<Instances>1</Instances>
+		</License>
+		<License>
+			<LicenseId>{796D380F-D49E-4C0C-A05F-500052FAC883}</LicenseId>
+			<Name>TC3 HMI Server</Name>
+			<OrderNo>TF2000</OrderNo>
+		</License>
+		<License>
+			<LicenseId>{4C256767-E6E6-4AF5-BD68-9F7ABAD0C200}</LicenseId>
+			<Name>TC3 ADS</Name>
+			<OrderNo>TC1000</OrderNo>
+		</License>
+		<License>
+			<LicenseId>{66689887-CCBD-452C-AC9A-039D997C6E66}</LicenseId>
+			<Name>TC3 PLC</Name>
+			<OrderNo>TC1200</OrderNo>
+		</License>
+		<License>
+			<LicenseId>{3EBB9639-5FF3-42B6-8847-35C70DC013C8}</LicenseId>
+			<Name>TC3 TCP/IP</Name>
+			<OrderNo>TF6310</OrderNo>
+		</License>
+		<License>
+			<LicenseId>{3FF18E97-7754-401B-93FB-70544DE28A13}</LicenseId>
+			<Name>TC3 IO</Name>
+			<OrderNo>TC1100</OrderNo>
+		</License>
+	</LicenseInfo>
+</TcLicenseInfo>

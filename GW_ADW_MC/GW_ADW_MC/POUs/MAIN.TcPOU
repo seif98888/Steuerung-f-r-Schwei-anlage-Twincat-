@@ -1,0 +1,675 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<TcPlcObject Version="1.1.0.1" ProductVersion="3.1.4024.12">
+  <POU Name="MAIN" Id="{d035de59-b664-40e5-8a6e-92b75f3b1ff8}" SpecialFunc="None">
+    <Declaration><![CDATA[PROGRAM MAIN
+VAR
+	
+	
+	rZaehler : REAL :=0;
+
+	iCounter_Send_Data : INT;		// zählt gesendete Datenpakete
+	iCounter : INT:=-1;					// fast die Pakete zusammen
+	iCounter_Sample: INT;			// beschneidet Daten
+	socketClient	: SocketClient;
+	SrvNetId		: STRING := '';
+	ServerAddress 	: STRING := '141.24.14.233'; // 141.24.14.171
+	ServerPort 		: UDINT := 30000;
+	
+	
+	dataToSend		: STRING(1024);
+
+	err				: BOOL;
+	errid			: UDINT;
+	
+	sensor1  		: LREAL;
+	sensor2			: LREAL;
+	sensor3			: LREAL;
+	
+	separator		: STRING := ',';
+	
+	//For dummy data
+	randGen			: DRAND :=(Seed:=0);
+
+
+
+
+	Position : DINT := 0; 
+	M_Reset : BOOL;
+	M_Init : BOOL;
+	M_Start : BOOL;
+	M_Stop : BOOL;
+	M_On : BOOL;
+	M_On_Mc1 : BOOL;
+	M_Drive_Mc1 : BOOL := TRUE;
+	M_On_Mc2 : BOOL;
+	M_Drive_Mc2 : BOOL := TRUE;
+	M_Pos_Home : BOOL;
+	M_Pos_Work : BOOL;
+	Prozess_aktiv : BOOL;
+	iRS : INT;
+	IRS_str:STRING;
+
+	
+	amp_Kraft : REAL := 1;
+	amp_Lage : REAL := 1000;
+	Soll_Kraft : REAL := 5; // Wert in Newton
+	Soll_Lage : REAL := 1; // Wert in mm
+	Soll_Umschaltung : REAL := 1; // Werte in mm
+	rG : REAL := 0.5; //Gewichtung Kraft zu Lage
+	//Ist1 : DINT := 0;
+	//Ist2 : DINT := 0;
+	X_Lage  : REAL;
+	X1_Kraft : REAL ;
+	X1_Lage : REAL;
+	X2_Kraft : REAL;
+	X2_Lage : REAL;
+	
+	bUmschaltung : BOOL; // Umschaltung von Kraft auf Lage aktiv
+	
+	fbTrig_Prozess_R : R_TRIG;
+	fbTrig_Prozess_F : F_TRIG;
+	
+	rV : REAL := 1;		//Vorschubgeschwindigkeit Roboter
+	rBlechlaenge : REAL := 300; //Blechlänge Schweißblech
+	rXpro : REAL;
+	bBlechEnde : BOOL;
+	rLLS_Offset : REAL := 0.0;
+	ramp_Lage1 : REAL;
+	ramp_Lage2 : REAL;
+	
+	
+	//seif
+	fbGetSystemTime  : GETSYSTEMTIME;
+    fileTime         : T_FILETIME;
+    sTime            : STRING;
+	check			 : BOOL:=TRUE;
+	sensor1_str: STRING;
+	sensor2_str: STRING;
+	sensor3_str: STRING;
+	X1_Kraft_str: STRING;
+	X2_Kraft_str: STRING;
+	MC1iActualPosition_Mc1_str: STRING;
+	MC2iActualPosition_Mc2_str: STRING;
+	Prozess_aktiv_str: STRING;
+	LLS_str: STRING;
+	size: UINT;
+	Offset: REAL;
+	
+	initialise: REAL;
+	initialise_str: STRING(510);
+	initialise1: REAL;
+	initialise_str1: STRING(510);
+	initialise2: REAL;
+	initialise_str2: STRING(510);
+	initialise3: REAL;
+	initialise_str3: STRING(510);
+	initialise4: REAL;
+	initialise_str4: STRING(510);
+	Offset1: REAL;
+	Offset2: REAL;
+	Offset3: REAL;
+	Offset4: REAL;
+	ZV_LR6:TON;
+	ZV_LR8:TON;	
+	Xin:BOOL;
+	Xout:BOOL;
+	
+	Endzeichen:STRING:='%';
+	
+	
+	Soll_Kraft2: REAL;
+
+	
+	recieved_data_int: REAL;
+	sSeparator: STRING(1):=';'; // recieveddata String separator
+	bResultSplit : BOOL;
+	aSplit       : ARRAY[0..cMax] OF STRING(255); // splitted array
+	real_aSplit: ARRAY[0..cMax] OF REAL;
+	i            : UDINT;
+	//pSeparator        : POINTER TO STRING;
+    //pSrcString        : POINTER TO STRING;
+   // pLeftString       : POINTER TO STRING;
+    nLeftSize         : UDINT;
+   // pRightString      : POINTER TO STRING;
+    nRightSize        : UDINT;
+    bSearchFromRight  : BOOL;
+	receivedData	: STRING;
+END_VAR
+
+	VAR CONSTANT
+	cMax         : UDINT := 2; //Maximale Anzahl von Werte in recieveddata String
+END_VAR
+]]></Declaration>
+    <Implementation>
+      <ST><![CDATA[fbGetSystemTime(timeLoDW=>fileTime.dwLowDateTime, timeHiDW=>fileTime.dwHighDateTime );
+sTime := SYSTEMTIME_TO_STRING( FILETIME_TO_SYSTEMTIME( fileTime ) );
+// ---------------- COLLECT DATA FROM SENSORS  ----------------
+
+randGen();
+//sensor1 := 1.0; //randGen.Num;
+
+randGen();
+//sensor2 := 2.0; //randGen.Num;
+
+randGen();
+//sensor3 := 3.0; //randGen.Num;
+initialise:= adwin.rWeg1-Offset;
+initialise_str:=LREAL_TO_FMTSTR(initialise,3,TRUE);
+initialise1:= adwin.rWeg2-Offset1;
+initialise_str1:=LREAL_TO_FMTSTR(initialise1,3,TRUE);
+initialise2:= adwin.rWeg3-Offset2;
+initialise_str2:=LREAL_TO_FMTSTR(initialise2,3,TRUE);
+initialise3:= adwin.rKraft1-Offset3;
+initialise_str3:=LREAL_TO_FMTSTR(initialise3,3,TRUE);
+initialise4:= adwin.rKraft2-Offset4;
+initialise_str4:=LREAL_TO_FMTSTR(initialise4,3,TRUE);
+
+
+ZV_LR6(IN:=Prozess_aktiv,PT:=T#5S);
+ZV_LR8(IN:=Prozess_aktiv,PT:=T#2S);
+	
+
+
+
+
+
+
+
+IF Prozess_aktiv THEN
+	//iCounter_Sample := iCounter_Sample + 1 ;
+	//IF iCounter_Sample = 4 THEN
+	
+	
+		IF iCounter=-1 THEN
+			iCounter:=0;
+			
+			CASE iRS OF
+				0:IRS_str:='MAN;';
+				1:IRS_str:='AKR;';
+				2:IRS_str:='RKR;';
+				3:IRS_str:='KLU;';
+				4:IRS_str:='LRE;';
+				5:IRS_str:='LKU;';
+			END_CASE
+			dataToSend :=CONCAT(IRS_Str,CONCAT(TO_STRING(Soll_Lage),CONCAT(';',CONCAT(TO_STRING(Soll_Kraft),CONCAT(';',CONCAT(TO_STRING(Soll_Kraft),CONCAT(';',CONCAT(TO_STRING(Xin),CONCAT(';',CONCAT(TO_STRING(Xout),'}'))))))))));
+			END_IF	
+		// TwinCat does not like the string1 + string2 concatenation thats why we need the CONCAT command
+		//dataToSend := CONCAT(CONCAT('[', CONCAT(CONCAT(LREAL_TO_STRING(sensor1),separator), CONCAT(CONCAT(LREAL_TO_STRING(sensor2),separator),LREAL_TO_STRING(sensor3)))), ']');
+		//rZaehler := rZaehler + 1 ;
+		size:=SIZEOF(dataToSend);
+		sensor1_str:=TO_STRING(LREAL_TO_FMTSTR(adwin.rWeg1,3,TRUE));
+		
+		sensor1_str:=CONCAT(';',sensor1_str);
+		sensor2_str:=TO_STRING(LREAL_TO_FMTSTR(adwin.rWeg2,3,TRUE));
+		sensor2_str:=CONCAT(';',sensor2_str);
+		sensor3_str:=TO_STRING(LREAL_TO_FMTSTR(adwin.rWeg3,3,TRUE));
+		sensor3_str:=CONCAT(';',sensor3_str);
+		X1_Kraft_str:=TO_STRING(LREAL_TO_FMTSTR(adwin.rKraft1,3,TRUE));
+		X1_Kraft_str:=CONCAT(';',X1_Kraft_str);
+		X2_Kraft_str:=TO_STRING(LREAL_TO_FMTSTR(adwin.rKraft2,3,TRUE));
+		X2_Kraft_str:=CONCAT(';',X2_Kraft_str);
+		MC1iActualPosition_Mc1_str:=TO_STRING(MC1.iActualPosition_Mc1);
+		MC1iActualPosition_Mc1_str:=CONCAT(';',MC1iActualPosition_Mc1_str);
+		MC2iActualPosition_Mc2_str:=TO_STRING(MC2.iActualPosition_Mc2);
+		MC2iActualPosition_Mc2_str:=CONCAT(';',MC2iActualPosition_Mc2_str);
+		Prozess_aktiv_str:=TO_STRING(Prozess_aktiv);
+		Prozess_aktiv_str:=CONCAT(';',Prozess_aktiv_str);
+		LLS_str:=TO_STRING(GW.LLS_aktiv);
+		IF iCounter<7 THEN
+		LLS_str:=CONCAT(';',CONCAT(LLS_str,'!'));
+	ELSE
+		LLS_str:=CONCAT(';',LLS_str);
+	END_IF
+	
+		
+		//dataToSend := CONCAT(dataToSend, CONCAT(CONCAT('[', CONCAT(CONCAT(LREAL_TO_FMTSTR(rZaehler,3,TRUE),separator), CONCAT(CONCAT(LREAL_TO_FMTSTR(rZaehler,3,TRUE),separator),LREAL_TO_FMTSTR(rZaehler,3,TRUE)))), '];'));
+	check:= CONCAT2(ADR(dataToSend),ADR(sTime),ADR(dataToSend),SIZEOF(dataToSend));
+    check:= CONCAT2(ADR(dataToSend),ADR(sensor1_str),ADR(dataToSend), size);
+	check:= CONCAT2(ADR(dataToSend),ADR(sensor2_str),ADR(dataToSend),SIZEOF(dataToSend));
+	check:= CONCAT2(ADR(dataToSend),ADR(sensor3_str),ADR(dataToSend),SIZEOF(dataToSend));
+	check:= CONCAT2(ADR(dataToSend),ADR(X1_Kraft_str),ADR(dataToSend),SIZEOF(dataToSend));
+	check:= CONCAT2(ADR(dataToSend),ADR(X2_Kraft_str),ADR(dataToSend),SIZEOF(dataToSend));
+	check:= CONCAT2(ADR(dataToSend),ADR(MC1iActualPosition_Mc1_str),ADR(dataToSend),SIZEOF(dataToSend));
+	check:= CONCAT2(ADR(dataToSend),ADR(MC2iActualPosition_Mc2_str),ADR(dataToSend),SIZEOF(dataToSend));
+	check:= CONCAT2(ADR(dataToSend),ADR(Prozess_aktiv_str),ADR(dataToSend),SIZEOF(dataToSend));
+	check:= CONCAT2(ADR(dataToSend),ADR(LLS_str),ADR(dataToSend),SIZEOF(dataToSend));
+	
+	
+		iCounter := iCounter + 1;
+		IF iCounter = 8 THEN	
+				
+			iCounter_Send_Data := iCounter_Send_Data + 1 ;
+				
+			// ---------------- CALL SOCKET TO SEND / RECEIVE DATA  ----------------
+			
+			// ---------------- PROCESS RECEIVED DATA  ----------------
+			
+			//TODO: NOT IMPLEMENTED FOR NOW!
+			check:= CONCAT2(ADR(dataToSend),ADR(Endzeichen),ADR(dataToSend),SIZEOF(dataToSend));
+			SocketClient.dataToSend := dataToSend;
+			
+			iCounter := 0;
+			dataToSend := '';
+			
+		END_IF
+		//iCounter_Sample := 0;
+	//END_IF
+ELSE
+	//iCounter := 0;
+	//iCounter_Send_Data := 0;
+END_IF
+
+
+SocketClient(
+	NetId:= SrvNetId, 
+	ServerAdr:= ServerAddress, 
+	ServerPort:= ServerPort, 
+	//(already commented)dataToSend := dataToSend,
+	receivedData => receivedData,
+	err=> err, 
+	errid=> errid);
+				
+
+
+
+
+ADWin();
+GW(rV_in := rV, rBlechlaenge_in := rBlechlaenge, rXpro_out => rXpro, bBlechEnde_out => bBlechEnde);
+
+// Starten und Stoppen
+	IF (M_Start) THEN
+		M_On := TRUE;
+	END_IF
+	
+	IF (M_On_Mc1 AND M_On_Mc2)THEN
+		M_Start := FALSE;
+	END_IF
+	
+	IF (NOT M_On_Mc1 AND NOT M_On_Mc2) THEN
+		M_Stop := FALSE;
+		M_On := FALSE;
+	END_IF
+
+//Verrigelgung HomePosition
+	IF (M_Pos_Work)THEN
+		M_Pos_Home := FALSE;
+	END_IF
+
+
+
+
+//Starte Regelung
+	fbTrig_Prozess_R(CLK := Prozess_aktiv OR ADWin.bProzess_aktiv);
+	fbTrig_Prozess_F(CLK := ADWin.bProzess_aktiv);
+
+	IF (fbTrig_Prozess_R.Q)THEN
+		Prozess_aktiv := TRUE;
+		bUmschaltung := FALSE;
+		//rLLS_Offset := GW.Messwert_2;
+	END_IF
+		
+	IF(fbTrig_Prozess_F.Q )THEN
+		Prozess_aktiv := FALSE;
+	END_IF
+	
+// Starte Messaufzeichnung im ADWin
+	IF Prozess_aktiv THEN
+		ADWin.iADW_In_15 := 1; 
+	ELSE
+		ADWin.iADW_In_15 := 0;
+	END_IF
+
+	
+// 0. Fahren per Hand	
+	IF (iRS = 0) THEN
+		MC1.iPosition_Input := Position;
+		MC2.iPosition_Input := Position;
+	END_IF
+	
+	
+// 1. Kraftregelung - Kraftwert gibt Absolutposition an(Absolutwertregelung Kraft/Position)
+//Schöner Demonstrator zur veranschaulichung aber nicht wirklich sinnvoll!!!
+	IF ((iRS = 1) AND (M_Pos_Work) AND Prozess_aktiv) THEN
+		MC1.iPosition_Input := REAL_TO_DINT( 27000 + (ADWin.rKraft1)*amp_Kraft);		//20000 entspricht Fahrwegmitte, wenn 0 gleich eingefahren
+		MC2.iPosition_Input := REAL_TO_DINT( 27000 + (ADWin.rKraft2)*amp_Kraft); //ampkraft wandelt Kraft zu distanz
+	END_IF
+
+
+// 2. Kraftregelung - Kraftwert gibt relative Änderung der Position an (Relativwertregelung Kraft/Position)
+	IF ((iRS = 2) AND M_Pos_Work AND Prozess_aktiv) THEN
+		X1_Kraft := (Soll_Kraft - (ADWin.rKraft1*(-1)))*amp_Kraft;	
+		MC1.iPosition_Input := MC1.iActualPosition_Mc1 + REAL_TO_DINT(X1_Kraft);
+		
+		X2_Kraft := (Soll_Kraft - (ADWin.rKraft2*(-1)))*amp_Kraft;	
+		MC2.iPosition_Input := MC2.iActualPosition_Mc2 + REAL_TO_DINT(X2_Kraft);
+	END_IF
+
+// 3. KLRu - Kraft-Lage-Regelung mit Umschaltung	
+	IF((iRS = 3) AND M_Pos_Work AND Prozess_aktiv) THEN
+		IF(GW.rXpro_out<1)THEN
+			//IF((GW.Messwert_2 - rLLS_Offset)>Soll_Umschaltung)THEN
+			IF((ADWin.rWeg1 > Soll_Umschaltung) OR (ADWin.rWeg3 > Soll_Umschaltung) ) THEN //Sollumschaltung=distanz
+				bUmschaltung := TRUE;
+			END_IF
+			X_Lage := (ADWin.rWeg1 - Soll_Lage);
+		ELSE
+			X_Lage := 0;
+		END_IF
+		
+		
+		IF(NOT bUmschaltung)THEN
+			X1_Kraft := (Soll_Kraft - (ADWin.rKraft1*(-1)))*amp_Kraft;	
+			MC1.iPosition_Input := MC1.iActualPosition_Mc1 + REAL_TO_DINT(X1_Kraft);
+		
+			X2_Kraft := (Soll_Kraft - (ADWin.rKraft2*(-1)))*amp_Kraft;	
+			MC2.iPosition_Input := MC2.iActualPosition_Mc2 + REAL_TO_DINT(X2_Kraft);
+		END_IF
+			
+		IF (bUmschaltung) THEN
+			X1_Lage := X_Lage * amp_Lage;
+			//X1_Lage := (ADWin.rWeg1 - Soll_Lage)*amp_Lage;	
+			MC1.iPosition_Input := MC1.iActualPosition_Mc1 + REAL_TO_DINT(X1_Lage);
+		
+			X2_Lage := (ADWin.rWeg3 - Soll_Lage)*amp_Lage;	
+			MC2.iPosition_Input := MC2.iActualPosition_Mc2 + REAL_TO_DINT(X2_Lage);
+		END_IF
+		
+		
+	END_IF
+	
+
+// 4. pKLR - Kraft-Lage-Regelung mit LLS - Lagewert gibt relative Änderung der Position an (Relativwertregelung Lage/Position)
+	IF((iRS = 4) AND M_Pos_Work AND Prozess_aktiv) THEN
+		
+		IF(GW.rXpro_out<1)THEN
+			X_Lage := (ADWin.rWeg1 - Soll_Lage);
+		ELSE
+			X_Lage := 0;
+		END_IF
+		
+		IF(GW.rXpro_out<0.35)THEN
+			ramp_Lage1 := amp_Lage;
+			ramp_Lage2 := amp_Lage * 2;
+		END_IF
+		
+		IF((GW.rXpro_out>0.35) AND (GW.rXpro_out>0.65))THEN
+			ramp_Lage1 := amp_Lage;
+			ramp_Lage2 := amp_Lage * 0.25;
+		END_IF
+		
+		IF(GW.rXpro_out>0.65)THEN
+			ramp_Lage1 := amp_Lage * 2;
+			ramp_Lage2 := amp_Lage * 0.1;
+		END_IF
+		
+		//X1_Lage := (ADWin.rWeg1 - Soll_Lage)*amp_Lage;	
+		X1_Lage := GW.rXpro_out * X_Lage * ramp_Lage1;
+		X1_Kraft := (Soll_Kraft - (ADWin.rKraft1*(-1)))*amp_Kraft;	
+		MC1.iPosition_Input := MC1.iActualPosition_Mc1 + REAL_TO_DINT((X1_Kraft * rG) + (X1_Lage * (1-rG)));
+		
+		//X2_Lage := (ADWin.rWeg3 - Soll_Lage)*amp_Lage;	
+		X2_Lage := (1-GW.rXpro_out)*X_Lage * ramp_Lage2;
+		X2_Kraft := (Soll_Kraft - (ADWin.rKraft2*(-1)))*amp_Kraft;	
+		MC2.iPosition_Input := MC2.iActualPosition_Mc2 + REAL_TO_DINT((X2_Kraft * rG) + (X2_Lage * (1-rG)));
+	END_IF
+
+
+// 5. Lageregelung - Lagewert gibt Absolutposition an(Absolutwertregelung Kraft/Position)
+	IF ((iRS = 5) AND M_Pos_Work AND Prozess_aktiv) THEN
+		X1_Lage := (ADWin.rWeg1 - Soll_Lage)*amp_Lage;	
+		MC1.iPosition_Input := MC1.iActualPosition_Mc1 + REAL_TO_DINT(X1_Lage);
+		
+		X2_Lage := (ADWin.rWeg3 - Soll_Lage)*amp_Lage;	
+		MC2.iPosition_Input := MC2.iActualPosition_Mc2 + REAL_TO_DINT(X2_Lage);
+	END_IF
+	
+	
+	// 6. Lagekraftregelung - mit Umschaltung nach gewisser Zeit
+	
+	IF ((iRS = 6) AND M_Pos_Work AND Prozess_aktiv) THEN
+		IF(NOT ZV_LR6.Q)THEN
+		X1_Lage := (ADWin.rWeg1 - Soll_Lage)*amp_Lage;	
+		MC1.iPosition_Input := MC1.iActualPosition_Mc1 + REAL_TO_DINT(X1_Lage);
+		
+		X2_Lage := (ADWin.rWeg3 - Soll_Lage)*amp_Lage;	
+		MC2.iPosition_Input := MC2.iActualPosition_Mc2 + REAL_TO_DINT(X2_Lage);
+		ELSE 
+			
+			X1_Kraft := (Soll_Kraft - (ADWin.rKraft1*(-1)))*amp_Kraft;	
+			MC1.iPosition_Input := MC1.iActualPosition_Mc1 + REAL_TO_DINT(X1_Kraft);
+		
+			X2_Kraft := (Soll_Kraft - (ADWin.rKraft2*(-1)))*amp_Kraft;	
+			MC2.iPosition_Input := MC2.iActualPosition_Mc2 + REAL_TO_DINT(X2_Kraft);
+		END_IF
+	END_IF
+	
+	// 7. Lagekraftregelung - mit Umschaltung nach gewisser Zeit
+	
+	IF ((iRS = 7) AND M_Pos_Work AND Prozess_aktiv) THEN
+		IF(NOT ZV_LR6.Q)THEN
+		X1_Kraft := (Soll_Kraft - (ADWin.rKraft1*(-1)))*amp_Kraft;	
+			MC1.iPosition_Input := MC1.iActualPosition_Mc1 + REAL_TO_DINT(X1_Kraft);
+		
+			X2_Kraft := (Soll_Kraft - (ADWin.rKraft2*(-1)))*amp_Kraft;	
+			MC2.iPosition_Input := MC2.iActualPosition_Mc2 + REAL_TO_DINT(X2_Kraft);
+		ELSE 
+			
+			X1_Kraft := (Soll_Kraft2 - (ADWin.rKraft1*(-1)))*amp_Kraft;	
+			MC1.iPosition_Input := MC1.iActualPosition_Mc1 + REAL_TO_DINT(X1_Kraft);
+		
+			X2_Kraft := (Soll_Kraft2 - (ADWin.rKraft2*(-1)))*amp_Kraft;	
+			MC2.iPosition_Input := MC2.iActualPosition_Mc2 + REAL_TO_DINT(X2_Kraft);
+		END_IF
+	END_IF
+	// 8. Kraftregelung - mit Umschaltung nach gewisser Zeit
+	
+	
+	
+	IF ((iRS = 8) AND M_Pos_Work AND Prozess_aktiv) THEN
+		IF(NOT ZV_LR8.Q)THEN
+		MC1.iPosition_Input := Position;
+		MC2.iPosition_Input := Position;
+		ELSE 
+		IF SocketClient.receivedData<> '' THEN
+			
+
+			
+   				bResultSplit := FindAndSplit( pSeparator     := ADR(sSeparator),  pSrcString := ADR(SocketClient.receivedData), 
+                pLeftString    := ADR(aSplit[0]),   nLeftSize  := SIZEOF(SocketClient.receivedData), 
+                pRightString   := ADR(aSplit[1]), nRightSize := SIZEOF(SocketClient.receivedData),
+                bSearchFromRight := FALSE );
+				real_aSplit[0]:=STRING_TO_REAL(aSplit[0]);
+				real_aSplit[1]:=STRING_TO_REAL(aSplit[1]);
+	
+	
+	
+    			IF NOT bResultSplit THEN
+       				real_aSplit[0]:=Soll_Kraft;
+					real_aSplit[1]:=Soll_Kraft;
+					
+    			END_IF
+				
+			
+	
+		
+			X1_Kraft := (real_aSplit[0] - (ADWin.rKraft1*(-1)))*amp_Kraft;	
+			MC1.iPosition_Input := MC1.iActualPosition_Mc1 + REAL_TO_DINT(X1_Kraft);
+		
+			X2_Kraft := (real_aSplit[1] - (ADWin.rKraft2*(-1)))*amp_Kraft;	
+			MC2.iPosition_Input := MC2.iActualPosition_Mc2 + REAL_TO_DINT(X2_Kraft);
+			
+			ELSE
+				X1_Kraft := (Soll_Kraft - (ADWin.rKraft1*(-1)))*amp_Kraft;	
+				MC1.iPosition_Input := MC1.iActualPosition_Mc1 + REAL_TO_DINT(X1_Kraft);
+		
+				X2_Kraft := (Soll_Kraft - (ADWin.rKraft2*(-1)))*amp_Kraft;	
+				MC2.iPosition_Input := MC2.iActualPosition_Mc2 + REAL_TO_DINT(X2_Kraft);
+	
+		END_IF
+		
+
+			
+		END_IF
+			
+
+	END_IF
+
+	
+
+
+
+
+
+
+//IF ((NOT Pos_Home) AND bOn AND (iRS = 3)) THEN
+	//Ist := REAL_TO_INT(GW.Messwert_1);
+	//X := REAL_TO_INT((Ist - Soll) * amp);
+	//Position_Mc1 := Position_Mc1 + X;		
+	//IF(ADWin.iADW_Out_1<30000) THEN
+		//Pos_Home := TRUE;	
+	//END_IF
+//END_IF
+
+
+
+
+
+
+MC1(//iPosition_Input:= Position, 
+	bReset := M_Reset,
+	bInit := M_Init,
+	bStart := M_Start,
+	bStop := M_Stop,
+	bDrive := M_Drive_Mc1,
+	bPos_Home := M_Pos_Home,
+	bPos_Work := M_Pos_Work,
+	bOn => M_On_Mc1);
+	
+MC2(//iPosition_Input:= Position, 
+	bReset := M_Reset,
+	bInit := M_Init,
+	bStart := M_Start,
+	bStop := M_Stop,
+	bDrive := M_Drive_Mc2,
+	bPos_Home := M_Pos_Home,
+	bPos_Work := M_Pos_Work,
+	bOn => M_On_Mc2);]]></ST>
+    </Implementation>
+    <LineIds Name="MAIN">
+      <LineId Id="1666" Count="0" />
+      <LineId Id="1665" Count="0" />
+      <LineId Id="1213" Count="10" />
+      <LineId Id="1861" Count="0" />
+      <LineId Id="1866" Count="0" />
+      <LineId Id="1865" Count="0" />
+      <LineId Id="1868" Count="0" />
+      <LineId Id="1867" Count="0" />
+      <LineId Id="1870" Count="0" />
+      <LineId Id="1869" Count="0" />
+      <LineId Id="1872" Count="0" />
+      <LineId Id="1871" Count="0" />
+      <LineId Id="1863" Count="0" />
+      <LineId Id="1859" Count="0" />
+      <LineId Id="1224" Count="0" />
+      <LineId Id="2771" Count="0" />
+      <LineId Id="2970" Count="0" />
+      <LineId Id="2969" Count="0" />
+      <LineId Id="2933" Count="0" />
+      <LineId Id="2914" Count="0" />
+      <LineId Id="2913" Count="0" />
+      <LineId Id="2498" Count="0" />
+      <LineId Id="2508" Count="0" />
+      <LineId Id="2499" Count="0" />
+      <LineId Id="1225" Count="2" />
+      <LineId Id="1981" Count="1" />
+      <LineId Id="2510" Count="0" />
+      <LineId Id="1983" Count="0" />
+      <LineId Id="2511" Count="0" />
+      <LineId Id="2360" Count="0" />
+      <LineId Id="2374" Count="0" />
+      <LineId Id="2376" Count="4" />
+      <LineId Id="2375" Count="0" />
+      <LineId Id="1987" Count="0" />
+      <LineId Id="1986" Count="0" />
+      <LineId Id="1229" Count="4" />
+      <LineId Id="1764" Count="0" />
+      <LineId Id="1566" Count="0" />
+      <LineId Id="1234" Count="0" />
+      <LineId Id="1569" Count="0" />
+      <LineId Id="1235" Count="0" />
+      <LineId Id="1571" Count="0" />
+      <LineId Id="1236" Count="0" />
+      <LineId Id="1572" Count="0" />
+      <LineId Id="1237" Count="0" />
+      <LineId Id="1573" Count="0" />
+      <LineId Id="1238" Count="0" />
+      <LineId Id="1574" Count="0" />
+      <LineId Id="1239" Count="0" />
+      <LineId Id="1567" Count="0" />
+      <LineId Id="1667" Count="1" />
+      <LineId Id="1670" Count="0" />
+      <LineId Id="2354" Count="1" />
+      <LineId Id="2357" Count="2" />
+      <LineId Id="2353" Count="0" />
+      <LineId Id="1671" Count="0" />
+      <LineId Id="1240" Count="9" />
+      <LineId Id="2352" Count="0" />
+      <LineId Id="1250" Count="0" />
+      <LineId Id="1985" Count="0" />
+      <LineId Id="1252" Count="9" />
+      <LineId Id="2346" Count="0" />
+      <LineId Id="1263" Count="3" />
+      <LineId Id="2345" Count="0" />
+      <LineId Id="1267" Count="99" />
+      <LineId Id="2097" Count="0" />
+      <LineId Id="1368" Count="69" />
+      <LineId Id="2206" Count="1" />
+      <LineId Id="2209" Count="0" />
+      <LineId Id="2218" Count="0" />
+      <LineId Id="2210" Count="0" />
+      <LineId Id="2227" Count="0" />
+      <LineId Id="2211" Count="4" />
+      <LineId Id="2228" Count="0" />
+      <LineId Id="2495" Count="0" />
+      <LineId Id="2231" Count="3" />
+      <LineId Id="2229" Count="1" />
+      <LineId Id="2216" Count="0" />
+      <LineId Id="2226" Count="0" />
+      <LineId Id="2631" Count="3" />
+      <LineId Id="2648" Count="3" />
+      <LineId Id="2639" Count="8" />
+      <LineId Id="2630" Count="0" />
+      <LineId Id="2772" Count="0" />
+      <LineId Id="2961" Count="1" />
+      <LineId Id="2773" Count="2" />
+      <LineId Id="2794" Count="0" />
+      <LineId Id="2780" Count="1" />
+      <LineId Id="3035" Count="0" />
+      <LineId Id="3000" Count="0" />
+      <LineId Id="3016" Count="0" />
+      <LineId Id="3001" Count="5" />
+      <LineId Id="3041" Count="0" />
+      <LineId Id="3007" Count="4" />
+      <LineId Id="3046" Count="0" />
+      <LineId Id="3045" Count="0" />
+      <LineId Id="3012" Count="0" />
+      <LineId Id="3043" Count="1" />
+      <LineId Id="3017" Count="0" />
+      <LineId Id="3013" Count="0" />
+      <LineId Id="3037" Count="3" />
+      <LineId Id="3036" Count="0" />
+      <LineId Id="3029" Count="5" />
+      <LineId Id="3014" Count="1" />
+      <LineId Id="2992" Count="0" />
+      <LineId Id="3023" Count="1" />
+      <LineId Id="2990" Count="1" />
+      <LineId Id="2782" Count="0" />
+      <LineId Id="2787" Count="1" />
+      <LineId Id="2222" Count="0" />
+      <LineId Id="2221" Count="0" />
+      <LineId Id="2208" Count="0" />
+      <LineId Id="1438" Count="36" />
+      <LineId Id="29" Count="0" />
+    </LineIds>
+  </POU>
+</TcPlcObject>

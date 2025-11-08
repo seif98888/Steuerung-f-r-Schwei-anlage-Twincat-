@@ -1,0 +1,143 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<TcPlcObject Version="1.1.0.1" ProductVersion="3.1.4024.9">
+  <POU Name="SocketClient" Id="{76d547c1-e856-418f-ac51-673e67fd0f14}" SpecialFunc="None">
+    <Declaration><![CDATA[FUNCTION_BLOCK SocketClient
+VAR_INPUT
+	NetId				: STRING; 	(* Server AmsNetId *)
+	ServerAdr 			: STRING;	(* Server IP address *)
+	ServerPort 			: UDINT;	(* Server port number *)
+	
+	dataToSend 			: STRING(255); (* The buffer for the data that should be sent. Will be set to "" when sent. *)
+END_VAR
+VAR_OUTPUT
+	receivedData		: STRING(255); (* The data that was received from the server *)
+	bBusy				: BOOL;
+	err					: BOOL;
+	errid				: UDINT;
+END_VAR
+VAR
+	fbSocketCloseAll	: FB_SocketCloseAll :=  ( sSrvNetID := '', tTimeout := DEFAULT_ADS_TIMEOUT );
+	bCloseAll			: BOOL := TRUE;
+		
+	Timeout 			: TIME := T#10S;
+	fbSocketConnect		: FB_SocketConnect;
+	fbSocketReceive		: FB_SocketReceive;
+	fbSocketAccept		: FB_SocketAccept;
+	fbSocketSend 		: FB_SocketSend;
+	hListen				: T_HSOCKET;
+	hSocket				: T_HSOCKET;
+    
+	bConnAccepted		: BOOL;            	
+	RxBuffer			: STRING(255);
+	state				: E_State;
+           	
+	timer				: TON;
+	
+	internalSendBuffer	: STRING(255) := ''; (* The internal buffer used for sending data to the clients *)
+END_VAR
+]]></Declaration>
+    <Implementation>
+      <ST><![CDATA[		
+fbSocketConnect(
+	sSrvNetId:= NetId, 
+	sRemoteHost:= ServerAdr, 
+	nRemotePort:= ServerPort, 
+	bExecute:= , 
+	tTimeout:= Timeout, 
+	bBusy=> bBusy, 
+	bError=> err, 
+	nErrId=> errid,
+	hSocket=> hSocket);
+	
+fbSocketSend(
+		sSrvNetId:= NetId, 
+		hSocket:= hSocket, 
+		cbLen:= LEN(internalSendBuffer), 
+		pSrc:= ADR(internalSendBuffer), 
+		bExecute:= , 
+		tTimeout:= Timeout, 
+		bBusy=> bBusy, 
+		bError=> err, 
+		nErrId=> errid);
+
+fbSocketReceive(
+		sSrvNetId:= NetId, 
+		hSocket:= hSocket, 
+		cbLen:= SIZEOF(RxBuffer), 
+		pDest:= ADR(RxBuffer), 
+		bExecute:= , 
+		tTimeout:= Timeout, 
+		bBusy=> bBusy, 
+		bError=> err, 
+		nErrId=> errid, 
+		nRecBytes=> );
+		
+CASE state OF
+	E_State.STATE_INIT:
+		//Open the port
+		fbSocketConnect.bExecute := TRUE;
+		state := E_State.STATE_CONNECTING;
+		
+		
+	E_State.STATE_CONNECTING:
+		fbSocketConnect.bExecute := FALSE;
+		//Accept incoming connection every half a second
+		IF NOT fbSocketConnect.bBusy AND NOT fbSocketConnect.bError THEN
+			state := E_State.STATE_RECEIVING_DATA;
+			bConnAccepted := TRUE;
+		END_IF
+	
+		
+	E_State.STATE_RECEIVING_DATA:
+		fbSocketReceive.bExecute := FALSE;
+		
+		IF NOT fbSocketReceive.bBusy AND NOT fbSocketReceive.bError THEN
+			IF fbSocketReceive.nRecBytes = 0 THEN
+				//if there's no data received, reset the fbSocketReceive
+				fbSocketReceive.bExecute := TRUE;
+			ELSE
+				MEMSET(ADR(receivedData),0,SIZEOF(receivedData));
+				MEMCPY(ADR(receivedData), fbSocketReceive.pDest, fbSocketReceive.nRecBytes);
+
+				fbSocketReceive.bExecute := TRUE;
+			END_IF
+		END_IF
+END_CASE
+
+// ------------------------------ SEND DATA ------------------------------
+
+IF bConnAccepted AND NOT fbSocketSend.bError THEN 
+	IF NOT fbSocketSend.bBusy THEN
+		//Check if we have new data to send
+		//TODO: WE COULD ADD SOME BUFFER QUEUE HERE IN CASE THAT THE LAST MESSAGE HASN'T BEEN SENT YET (IF SEND IS BUSY)
+		IF len(dataToSend) > 0 THEN	
+			internalSendBuffer := dataToSend; //Copy data to send to internal buffer
+			dataToSend := ''; //Clear data to send
+			fbSocketSend.bExecute := TRUE; //Activate socket to send data
+		END_IF
+	ELSE
+		//Reset state -> required to reset socketSend block (rising edge :> true required to send)
+		internalSendBuffer := '';
+		fbSocketSend.bExecute := FALSE;
+	END_IF
+END_IF
+]]></ST>
+    </Implementation>
+    <LineIds Name="SocketClient">
+      <LineId Id="3" Count="9" />
+      <LineId Id="213" Count="10" />
+      <LineId Id="13" Count="0" />
+      <LineId Id="25" Count="24" />
+      <LineId Id="167" Count="0" />
+      <LineId Id="50" Count="11" />
+      <LineId Id="131" Count="0" />
+      <LineId Id="129" Count="1" />
+      <LineId Id="65" Count="1" />
+      <LineId Id="76" Count="0" />
+      <LineId Id="110" Count="15" />
+      <LineId Id="109" Count="0" />
+      <LineId Id="77" Count="0" />
+      <LineId Id="2" Count="0" />
+    </LineIds>
+  </POU>
+</TcPlcObject>
